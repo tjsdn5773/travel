@@ -265,6 +265,21 @@
 
     .result-banner strong { color: var(--primary); font-size: 12.5px; }
 
+    .error-box {
+      display: none;
+      margin-top: 8px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: #FEF2F2;
+      border: 1px solid #FECACA;
+      color: #991B1B;
+      font-size: 11.5px;
+      line-height: 1.45;
+      word-break: break-word;
+    }
+
+    .error-box.show { display: block; }
+
     .route-toggle {
       display: flex;
       align-items: center;
@@ -553,7 +568,7 @@
       transform: translateX(-50%);
       z-index: 990;
       max-width: calc(100vw - 20px);
-      display: flex;
+      display: none;
       gap: 7px;
       overflow-x: auto;
       padding: 7px 9px;
@@ -565,6 +580,7 @@
       scrollbar-width: none;
     }
 
+    .bottom-strip.has-items { display: flex; }
     .bottom-strip::-webkit-scrollbar { display: none; }
 
     .spot-chip {
@@ -635,7 +651,7 @@
       .control-wrapper { top: 10px; left: 10px; width: calc(100vw - 20px); }
       .mobile-summary-bar { display: flex; }
       .panel-collapse-btn { display: inline-block; }
-      .control-panel { margin-top: 8px; display: none; max-height: 74dvh; }
+      .control-panel { margin-top: 8px; display: none; max-height: 76dvh; }
       .control-panel.mobile-open { display: block; }
 
       .detail-card {
@@ -663,14 +679,14 @@
   <!-- 좌측 상단 조건 패널 -->
   <div class="control-wrapper">
     <div class="mobile-summary-bar" id="mobileSummaryBar">
-      <div class="mobile-summary-text" id="mobileSummaryText">강경 · 1박2일 · 자가용 · 성인2 아동2</div>
+      <div class="mobile-summary-text" id="mobileSummaryText">지역을 검색해 주세요 · 1박2일 · 자가용</div>
       <div class="bar-actions">
         <button type="button" class="btn-mini btn-api-mini" id="mobileApiBtn">⚙️ API</button>
         <button type="button" class="btn-mini btn-cond-mini" id="mobileToggleBtn">조건 설정</button>
       </div>
     </div>
 
-    <div class="control-panel" id="controlPanel">
+    <div class="control-panel mobile-open" id="controlPanel">
       <div class="panel-header">
         <div class="panel-title">🧭 국내 여행 큐레이션</div>
         <div class="header-btns">
@@ -681,20 +697,20 @@
 
       <div class="field">
         <div class="field-label">
-          <span>여행 지역 (전국 어디든 검색)</span>
+          <span>여행 지역 (전국 어디든 입력)</span>
           <span id="mapEngineBadge" style="color:var(--nature);">무료 지도</span>
         </div>
         <div class="region-row">
-          <input type="text" class="region-input" id="regionInput" value="강경" placeholder="예: 경주, 통영, 속초, 전주, 여수" />
+          <input type="text" class="region-input" id="regionInput" placeholder="예: 경주, 통영, 속초, 전주, 강경" />
           <button type="button" class="search-btn" id="searchRegionBtn">조회</button>
         </div>
         <div class="quick-regions">
-          <button type="button" class="quick-tag" data-region="강경">강경(샘플)</button>
           <button type="button" class="quick-tag" data-region="경주">경주</button>
           <button type="button" class="quick-tag" data-region="통영">통영</button>
           <button type="button" class="quick-tag" data-region="전주">전주</button>
           <button type="button" class="quick-tag" data-region="속초">속초</button>
           <button type="button" class="quick-tag" data-region="여수">여수</button>
+          <button type="button" class="quick-tag" data-region="강릉">강릉</button>
         </div>
       </div>
 
@@ -741,6 +757,7 @@
       </div>
 
       <div class="result-banner" id="resultBanner"></div>
+      <div class="error-box" id="errorBox"></div>
 
       <label class="route-toggle">
         <input type="checkbox" id="routeLineToggle" checked />
@@ -765,15 +782,15 @@
           <input type="password" id="geminiKeyInput" class="key-input" placeholder="AIzaSy... 키 붙여넣기" autocomplete="off" />
           <button type="button" class="eye-btn" data-toggle="geminiKeyInput">보기</button>
         </div>
-        <small>Google AI Studio에서 발급받은 API 키를 입력하세요.</small>
+        <small>Google AI Studio에서 발급받은 API 키를 공백 없이 입력하세요.</small>
       </div>
       <div class="modal-field">
-        <label for="naverKeyInput">네이버 지도 Client ID (선택 · 국내 지도 전환)</label>
+        <label for="naverKeyInput">네이버 지도 Client ID (국내 지도 전환)</label>
         <div class="key-input-wrap">
           <input type="password" id="naverKeyInput" class="key-input" placeholder="네이버 클라우드 Client ID" autocomplete="off" />
           <button type="button" class="eye-btn" data-toggle="naverKeyInput">보기</button>
         </div>
-        <small>네이버 클라우드 Web 서비스 URL에 현재 도메인 등록 후 입력하면 네이버 지도로 전환됩니다.</small>
+        <small>Client Secret이 아닌 Client ID를 입력해 주세요.</small>
       </div>
       <div class="modal-actions">
         <button type="button" class="btn-clear" id="clearKeysBtn">초기화</button>
@@ -849,6 +866,17 @@
       window._toastTimer = setTimeout(() => el.classList.remove('show'), duration);
     }
 
+    function setErrorBox(msg) {
+      const box = document.getElementById('errorBox');
+      if (msg) {
+        box.textContent = msg;
+        box.classList.add('show');
+      } else {
+        box.textContent = '';
+        box.classList.remove('show');
+      }
+    }
+
     function makeSvgFallback(title, subtitle, category) {
       const palette = category === 'nature'
         ? ['#1F5E4B', '#2E7D5B', '🏞️']
@@ -870,7 +898,6 @@
       return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
     }
 
-    // 위키백과 공개 대표 이미지 자동 조회 (CORS 지원, 무료, 키 불필요)
     const photoCache = {};
     async function fetchSpotPhoto(spot) {
       const q = (spot.naverQuery || spot.name || '').trim();
@@ -892,154 +919,9 @@
       return '';
     }
 
-    // 키 입력 전 즉시 체험용 기본 샘플 (강경)
-    const SAMPLE_DATA = {
-      '강경': {
-        regionName: '충남 논산 강경',
-        hub: { name: '강경역 (대중교통 출발점)', coords: [36.1542, 127.0156] },
-        spots: [
-          {
-            id: 'gg-1', name: '강경근대역사문화거리', area: 'core', category: 'history',
-            badge: '역사 · 레트로 거리', coords: [36.1618, 127.0165],
-            address: '충남 논산시 강경읍 중앙리 56-7 일대', rating: '4.7 (대표 명소)',
-            stay: '1~1.5시간', fee: '무료', transitFriendly: true, walkFromStation: '강경역 도보 14분',
-            kidScore: 5, adultScore: 5,
-            desc: '일제강점기 전국 3대 시장이었던 강경의 근대 건축물이 평지 골목에 모여 있는 대표 산책 코스입니다.',
-            tips: {
-              car: '근대역사문화거리 무료 공영주차장에 주차 후 도보 이동을 추천합니다.',
-              transit: '강경역에서 도보 14분 또는 택시 3분으로 바로 닿는 핵심 거점입니다.',
-              kids: '평지 위주라 유모차·아이와 걷기 편하고 쉬어갈 카페가 많습니다.',
-              adults: '강경구락부 등 근대 건축 디테일을 감상하며 여유롭게 산책해 보세요.'
-            },
-            naverQuery: '강경근대역사문화거리'
-          },
-          {
-            id: 'gg-2', name: '강경 옥녀봉 공원', area: 'core', category: 'nature',
-            badge: '풍경 · 일몰 명소', coords: [36.1646, 127.0120],
-            address: '충남 논산시 강경읍 북옥리', rating: '4.4 (리뷰 500+)',
-            stay: '40~50분', fee: '무료', transitFriendly: true, walkFromStation: '강경역 도보 20분',
-            kidScore: 5, adultScore: 5,
-            desc: '낮은 구릉 정상에서 금강과 강경 들판이 360도로 펼쳐지는 강경 최고의 일몰 전망 포인트입니다.',
-            tips: {
-              car: '바로 아래 소금문학관·공원 무료 주차장까지 차로 올라갈 수 있습니다.',
-              transit: '근대문화거리에서 걸어서 10분 거리라 자연스럽게 이어서 오르기 좋습니다.',
-              kids: '경사가 완만하고 잔디와 벤치가 있어 아이들과 잠깐 뛰놀기 좋습니다.',
-              adults: '일몰 무렵 방문해 금강 위로 떨어지는 붉은 노을을 감상해 보세요.'
-            },
-            naverQuery: '강경 옥녀봉'
-          },
-          {
-            id: 'gg-3', name: '강경역사관 (구 한일은행)', area: 'core', category: 'history',
-            badge: '국가등록문화유산', coords: [36.1622, 127.0150],
-            address: '충남 논산시 강경읍 계백로167번길 50', rating: '4.1 (리뷰 140+)',
-            stay: '30~40분', fee: '무료', transitFriendly: true, walkFromStation: '강경역 도보 13분',
-            kidScore: 3, adultScore: 5,
-            desc: '1911년 건립된 붉은 벽돌 은행 건물로, 내부에 보존된 구한말 대형 실물 금고가 인상적입니다.',
-            tips: {
-              car: '인근 근대거리 공영주차장에 세우고 도보 3분 이동하는 편이 편합니다.',
-              transit: '강경근대거리 바로 옆이라 대중교통 필수 연계 코스입니다.',
-              kids: '실제 철제 대형 금고 문을 직접 볼 수 있어 짧은 실내 관람으로 흥미롭습니다.',
-              adults: '강경 근대 금융사와 3·1 만세운동 자료를 차분히 둘러보기 좋습니다.'
-            },
-            naverQuery: '구 한일은행 강경지점'
-          },
-          {
-            id: 'gg-4', name: '강경젓갈전시관 & 젓갈시장', area: 'core', category: 'review',
-            badge: '지역 특색 · 체험', coords: [36.1576, 127.0098],
-            address: '충남 논산시 강경읍 금백로 45', rating: '4.0 (리뷰 590+)',
-            stay: '1시간', fee: '무료', transitFriendly: true, walkFromStation: '강경역 도보 12분',
-            kidScore: 4, adultScore: 4,
-            desc: '배 모양 외관의 젓갈전시관과 200년 전통 젓갈시장을 함께 둘러보는 강경의 상징 코스입니다.',
-            tips: {
-              car: '전시관 앞 무료 주차장이 넓어 젓갈 구입 후 짐을 싣기 편합니다.',
-              transit: '강경역에서 도보 12분 거리라 기차 타기 전 마지막 코스로 추천합니다.',
-              kids: '배 모양 건물과 실내 모형 구경 후 옆 금강변 공원 산책이 가능합니다.',
-              adults: '시장 상점마다 시식이 가능하니 취향에 맞는 젓갈을 비교해 보세요.'
-            },
-            naverQuery: '강경젓갈전시관'
-          },
-          {
-            id: 'gg-5', name: '강경산 소금문학관', area: 'core', category: 'nature',
-            badge: '리뷰 호평 · 금강뷰', coords: [36.1656, 127.0108],
-            address: '충남 논산시 강경읍 강경포구길 38', rating: '4.7 (고평점)',
-            stay: '40~50분', fee: '무료 (수 휴관)', transitFriendly: true, walkFromStation: '옥녀봉 바로 아래',
-            kidScore: 3, adultScore: 5,
-            desc: '통창과 옥상 테라스에서 내려다보는 금강 풍경으로 리뷰 만족도가 매우 높은 문학 공간입니다.',
-            tips: {
-              car: '옥녀봉과 전용 무료 주차장을 공유해 세트로 방문하기 좋습니다.',
-              transit: '옥녀봉에서 도보 3분 거리라 반드시 함께 묶어 둘러보세요.',
-              kids: '조용한 전시 공간이므로 옥상 금강 전망 테라스 위주로 가볍게 보세요.',
-              adults: '창가 좌석에서 금강을 보며 쉬어가기 좋습니다. (매주 수요일 휴관)'
-            },
-            naverQuery: '강경산 소금문학관'
-          },
-          {
-            id: 'gg-6', name: '천주교 강경 성지 성당', area: 'core', category: 'history',
-            badge: '건축미 · 리뷰 4.7', coords: [36.1606, 127.0167],
-            address: '충남 논산시 강경읍 옥녀봉로27번길 13-3', rating: '4.7 (리뷰 110+)',
-            stay: '30분', fee: '무료', transitFriendly: true, walkFromStation: '강경역 도보 12분',
-            kidScore: 2, adultScore: 5,
-            desc: '기둥 없이 대형 아치형 목조 프레임으로 세운 1961년 국가등록문화유산 성당입니다.',
-            tips: {
-              car: '성당 앞 소규모 주차 가능하며 근대거리에서 도보 5분 거리입니다.',
-              transit: '강경역에서 근대거리로 올라가는 길목에 위치합니다.',
-              kids: '경건한 공간이므로 미사 시간을 피해 외부 정원 위주로 둘러보세요.',
-              adults: '내부 아치형 천장 구조와 스테인드글라스 채광을 꼭 감상해 보세요.'
-            },
-            naverQuery: '강경성당'
-          },
-          {
-            id: 'gg-7', name: '탑정호 출렁다리', area: 'extended', category: 'nature',
-            badge: '논산 대표 · 리뷰 1,100+', coords: [36.1835, 127.1755],
-            address: '충남 논산시 부적면 신풍리 769', rating: '4.3 (리뷰 1,100+)',
-            stay: '1~1.5시간', fee: '무료', transitFriendly: false, walkFromStation: '강경에서 차 20분',
-            kidScore: 5, adultScore: 5,
-            desc: '길이 600m의 대형 호수 출렁다리로 수변 데크와 야간 음악분수까지 볼거리가 풍부합니다.',
-            tips: {
-              car: '북문 1주차장 또는 남문 무료 주차장이 입구와 가장 가깝습니다.',
-              transit: '버스 배차 간격이 길어 자가용 여행에 적합합니다.',
-              kids: '흔들림이 적고 유모차 통행도 편해 아이 동반 만족도가 매우 높습니다.',
-              adults: '해 질 무렵 산책 후 호수 야경과 주변 카페를 함께 즐겨보세요.'
-            },
-            naverQuery: '탑정호 출렁다리'
-          },
-          {
-            id: 'gg-8', name: '논산 선샤인랜드', area: 'extended', category: 'review',
-            badge: '가족·체험 리뷰 1,100+', coords: [36.1145, 127.1225],
-            address: '충남 논산시 연무읍 봉황로 102', rating: '4.5 (리뷰 1,100+)',
-            stay: '1.5~2시간', fee: '유료 (수 휴무)', transitFriendly: false, walkFromStation: '강경에서 차 18분',
-            kidScore: 5, adultScore: 4,
-            desc: '드라마 미스터 션샤인 촬영지와 1950년대 거리 세트장이 모여 있어 강경 근대거리와 테마가 이어집니다.',
-            tips: {
-              car: '대형 무료 주차장이 완비되어 있어 1박 2일 자가용 연계에 최적입니다.',
-              transit: '대중교통 접근성이 낮아 자가용 또는 택시 이동을 권장합니다.',
-              kids: '넓은 야외 세트장과 체험 요소가 많아 아이들과 함께하기 좋습니다.',
-              adults: '1900년대 한성 거리 포토스팟과 의상 체험을 여유롭게 즐겨보세요.'
-            },
-            naverQuery: '논산 선샤인랜드'
-          },
-          {
-            id: 'gg-9', name: '논산 돈암서원', area: 'extended', category: 'history',
-            badge: '유네스코 세계유산', coords: [36.2094, 127.1805],
-            address: '충남 논산시 연산면 임3길 26-14', rating: '4.3 (리뷰 480+)',
-            stay: '40~50분', fee: '무료', transitFriendly: false, walkFromStation: '강경에서 차 25분',
-            kidScore: 3, adultScore: 5,
-            desc: '유네스코 세계문화유산에 등재된 조선 예학의 본산으로 꽃담과 한옥 배치가 정갈합니다.',
-            tips: {
-              car: '탑정호 출렁다리에서 차로 10분 거리라 함께 묶어 돌기 좋습니다.',
-              transit: '강경에서 거리가 있어 자가용 2박 3일 일정에 추천합니다.',
-              kids: '평탄한 서원 마당과 꽃담을 따라 천천히 산책하기 좋습니다.',
-              adults: '보물 응도당 건축미와 사계 김장생의 역사적 의미를 살펴보세요.'
-            },
-            naverQuery: '돈암서원'
-          }
-        ]
-      }
-    };
-
-    const regionCache = { ...SAMPLE_DATA };
+    const regionCache = {};
     const state = {
-      regionKey: '강경',
+      regionKey: '',
       duration: '1n2d',
       transport: 'car',
       adults: 2,
@@ -1051,11 +933,14 @@
       mapMode: 'leaflet'
     };
 
-    // Leaflet 기본 지도 (무료 OSM + Esri 위성)
+    // 기본 대한민국 중심 좌표
+    const KOREA_CENTER = [36.35, 127.85];
+    const KOREA_ZOOM = 7;
+
     const leafletMap = L.map('leafletMap', {
       zoomControl: false,
-      center: [36.1615, 127.0145],
-      zoom: 14
+      center: KOREA_CENTER,
+      zoom: KOREA_ZOOM
     });
 
     const osmLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -1120,8 +1005,8 @@
         document.getElementById('naverMap').style.display = 'block';
         if (!naverMap) {
           naverMap = new naver.maps.Map('naverMap', {
-            center: new naver.maps.LatLng(36.1615, 127.0145),
-            zoom: 14,
+            center: new naver.maps.LatLng(KOREA_CENTER[0], KOREA_CENTER[1]),
+            zoom: KOREA_ZOOM,
             zoomControl: true,
             zoomControlOptions: { position: naver.maps.Position.BOTTOM_RIGHT }
           });
@@ -1140,18 +1025,26 @@
     // 전국 어느 지역이든 Gemini로 실시간 큐레이션 조회
     async function fetchRegionWithGemini(regionQuery) {
       const key = (regionQuery || '').trim();
-      if (!key) return;
+      setErrorBox('');
+      if (!key) {
+        showToast('조회할 지역명을 입력해 주세요.');
+        return;
+      }
 
       if (regionCache[key]) {
         state.regionKey = key;
         state.selectedId = null;
+        closeSpotDetail();
+        if (window.innerWidth <= 768) {
+          document.getElementById('controlPanel').classList.remove('mobile-open');
+        }
         renderAll();
         showToast(`"${regionCache[key].regionName}" 데이터를 불러왔습니다.`);
         return;
       }
 
       if (!state.geminiKey) {
-        showToast('전국 검색을 위해 먼저 ⚙️ API 설정에 Gemini API 키를 입력해 주세요.');
+        setErrorBox('Gemini API 키가 입력되지 않았습니다. 상단 [⚙️ API 설정]에서 키를 먼저 저장해 주세요.');
         openApiModal();
         return;
       }
@@ -1221,23 +1114,27 @@
           const json = await res.json();
           if (!res.ok) {
             lastErr = json?.error?.message || `HTTP ${res.status}`;
-            if (res.status === 404) continue;
+            if (res.status === 404 || res.status === 429) continue;
             throw new Error(lastErr);
           }
 
           let rawText = json.candidates?.[0]?.content?.parts?.[0]?.text || '';
-          rawText = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
-          const parsed = JSON.parse(rawText);
+          const firstBrace = rawText.indexOf('{');
+          const lastBrace = rawText.lastIndexOf('}');
+          if (firstBrace === -1 || lastBrace === -1) {
+            throw new Error('AI 응답에서 JSON 데이터를 찾지 못했습니다.');
+          }
+          const parsed = JSON.parse(rawText.slice(firstBrace, lastBrace + 1));
 
           if (!parsed.spots || !Array.isArray(parsed.spots)) {
-            throw new Error('관광지 데이터 형식이 올바르지 않습니다.');
+            throw new Error('관광지 목록 형식이 올바르지 않습니다.');
           }
 
           parsed.spots = parsed.spots
             .filter(s => Array.isArray(s.coords) && s.coords.length === 2 && Number.isFinite(Number(s.coords[0])) && Number.isFinite(Number(s.coords[1])))
             .map((s, i) => ({
               ...s,
-              id: s.id || `spot-${i + 1}`,
+              id: `${key}-${i + 1}`,
               coords: [Number(s.coords[0]), Number(s.coords[1])]
             }));
 
@@ -1250,6 +1147,7 @@
           regionCache[key] = parsed;
           state.regionKey = key;
           state.selectedId = null;
+          closeSpotDetail();
           overlay.classList.remove('show');
           document.getElementById('searchRegionBtn').disabled = false;
           if (window.innerWidth <= 768) {
@@ -1265,11 +1163,14 @@
 
       overlay.classList.remove('show');
       document.getElementById('searchRegionBtn').disabled = false;
-      showToast(`조회 실패: ${lastErr}`, 4200);
+      setErrorBox(`조회 실패: ${lastErr} (API 키가 정확한지 ⚙️ API 설정에서 확인해 주세요.)`);
+      showToast('지역 조회에 실패했습니다. 오류 메시지를 확인해 주세요.', 3800);
     }
 
     function getCuratedSpots() {
-      const data = regionCache[state.regionKey] || regionCache['강경'];
+      const data = regionCache[state.regionKey];
+      if (!data || !data.spots) return [];
+
       const hasKids = state.kids > 0;
       const isCar = state.transport === 'car';
 
@@ -1325,7 +1226,7 @@
     }
 
     function renderAll() {
-      const regionData = regionCache[state.regionKey] || regionCache['강경'];
+      const regionData = regionCache[state.regionKey] || null;
       currentFiltered = getCuratedSpots();
       updateApiBadges();
 
@@ -1337,23 +1238,33 @@
 
       const dLabel = state.duration === 'day' ? '당일' : state.duration === '1n2d' ? '1박2일' : '2박3일';
       const tLabel = state.transport === 'car' ? '자가용' : '대중교통';
-      document.getElementById('mobileSummaryText').textContent =
-        `${state.regionKey} · ${dLabel} · ${tLabel} · 성인${state.adults}${state.kids ? ' 아동' + state.kids : ''}`;
 
-      const areaNote = (state.transport === 'car' && state.duration !== 'day')
-        ? `${regionData.regionName} 핵심 + 근교 연계`
-        : `${regionData.regionName} 핵심 집중 동선`;
+      if (!regionData) {
+        document.getElementById('mobileSummaryText').textContent =
+          `지역 검색 대기 · ${dLabel} · ${tLabel}`;
+        document.getElementById('resultBanner').innerHTML = state.geminiKey
+          ? `<strong>원하는 국내 지역을 입력해 주세요</strong><br /><span>예: 경주, 통영, 강경, 속초 등을 입력하고 [조회]를 누르면 맞춤 명소가 지도에 표시됩니다.</span>`
+          : `<strong>⚙️ API 설정에서 Gemini 키를 입력해 주세요</strong><br /><span>키를 저장하면 전국 어느 지역이든 실시간으로 조회할 수 있습니다.</span>`;
+      } else {
+        document.getElementById('mobileSummaryText').textContent =
+          `${state.regionKey} · ${dLabel} · ${tLabel} · 성인${state.adults}${state.kids ? ' 아동' + state.kids : ''}`;
 
-      document.getElementById('resultBanner').innerHTML = `
-        <strong>엄선 관광지 ${currentFiltered.length}곳 표시 중</strong><br />
-        <span>${areaNote} · ${state.kids > 0 ? '아동 동반 적합도 우선' : '역사·풍경 깊이 우선'}</span>
-      `;
+        const areaNote = (state.transport === 'car' && state.duration !== 'day')
+          ? `${regionData.regionName} 핵심 + 근교 연계`
+          : `${regionData.regionName} 핵심 집중 동선`;
+
+        document.getElementById('resultBanner').innerHTML = `
+          <strong>엄선 관광지 ${currentFiltered.length}곳 표시 중</strong><br />
+          <span>${areaNote} · ${state.kids > 0 ? '아동 동반 적합도 우선' : '역사·풍경 깊이 우선'}</span>
+        `;
+      }
 
       if (state.mapMode === 'naver' && naverMap) renderNaverMarkers(regionData);
       else renderLeafletMarkers(regionData);
 
       const strip = document.getElementById('bottomStrip');
       strip.innerHTML = '';
+      strip.classList.toggle('has-items', currentFiltered.length > 0);
       currentFiltered.forEach((spot, idx) => {
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -1376,6 +1287,8 @@
     function renderLeafletMarkers(regionData) {
       leafletLayer.clearLayers();
       if (leafletLine) { leafletMap.removeLayer(leafletLine); leafletLine = null; }
+      if (!regionData) return;
+
       const latlngs = [];
 
       if (state.transport === 'transit' && regionData.hub && regionData.hub.coords) {
@@ -1416,7 +1329,7 @@
         leafletMap.fitBounds(L.latLngBounds(latlngs), {
           paddingTopLeft: window.innerWidth > 768 ? [365, 50] : [26, 80],
           paddingBottomRight: [26, 90],
-          maxZoom: 15
+          maxZoom: 14
         });
       }
     }
@@ -1425,6 +1338,7 @@
       naverMarkers.forEach(m => m.setMap(null));
       naverMarkers = [];
       if (naverLine) { naverLine.setMap(null); naverLine = null; }
+      if (!regionData) return;
 
       const bounds = new naver.maps.LatLngBounds();
 
@@ -1493,7 +1407,6 @@
       imgEl.onerror = () => { imgEl.onerror = null; imgEl.src = fallback; };
       imgEl.src = spot.photoUrl || photoCache[spot.naverQuery || spot.name] || fallback;
 
-      // 실사 사진 비동기 로드
       if (!spot.photoUrl) {
         fetchSpotPhoto(spot).then(url => {
           if (url && state.selectedId === spot.id) {
@@ -1576,10 +1489,12 @@
       state.naverClientId = document.getElementById('naverKeyInput').value.trim();
       safeStore.set('travel_gemini_key', state.geminiKey);
       safeStore.set('travel_naver_cid', state.naverClientId);
+      setErrorBox('');
       closeApiModal();
       updateApiBadges();
       if (state.naverClientId) tryInitNaverMap(state.naverClientId);
       else switchToLeaflet();
+      renderAll();
       showToast('API 키가 내 기기에 안전하게 저장되었습니다.');
     });
 
@@ -1590,8 +1505,10 @@
       safeStore.remove('travel_naver_cid');
       document.getElementById('geminiKeyInput').value = '';
       document.getElementById('naverKeyInput').value = '';
+      setErrorBox('');
       updateApiBadges();
       switchToLeaflet();
+      renderAll();
       showToast('저장된 API 키를 초기화했습니다.');
     });
 
