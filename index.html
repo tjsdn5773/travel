@@ -710,7 +710,7 @@
           <button type="button" class="quick-tag" data-region="전주">전주</button>
           <button type="button" class="quick-tag" data-region="속초">속초</button>
           <button type="button" class="quick-tag" data-region="여수">여수</button>
-          <button type="button" class="quick-tag" data-region="강릉">강릉</button>
+          <button type="button" class="quick-tag" data-region="강경">강경</button>
         </div>
       </div>
 
@@ -834,7 +834,7 @@
     <div class="loading-card">
       <div class="spinner"></div>
       <div id="loadingText" style="font-size:13.5px; font-weight:700; color:#1B365D;">여행지를 조사하고 있습니다...</div>
-      <div style="font-size:11.5px; color:#64748B; margin-top:4px;">리뷰·역사·풍경 기준으로 엄선 중</div>
+      <div style="font-size:11.5px; color:#64748B; margin-top:4px;">핵심 명소 빠르게 추려내는 중</div>
     </div>
   </div>
 
@@ -858,7 +858,7 @@
       }
     };
 
-    function showToast(msg, duration = 2800) {
+    function showToast(msg, duration = 2600) {
       const el = document.getElementById('toast');
       el.textContent = msg;
       el.classList.add('show');
@@ -933,7 +933,6 @@
       mapMode: 'leaflet'
     };
 
-    // 기본 대한민국 중심 좌표
     const KOREA_CENTER = [36.35, 127.85];
     const KOREA_ZOOM = 7;
 
@@ -1022,7 +1021,7 @@
       }
     }
 
-    // 전국 어느 지역이든 Gemini로 실시간 큐레이션 조회
+    // 빠른 응답을 위한 경량 모델 우선 + 간결 JSON 요청
     async function fetchRegionWithGemini(regionQuery) {
       const key = (regionQuery || '').trim();
       setErrorBox('');
@@ -1039,7 +1038,7 @@
           document.getElementById('controlPanel').classList.remove('mobile-open');
         }
         renderAll();
-        showToast(`"${regionCache[key].regionName}" 데이터를 불러왔습니다.`);
+        showToast(`"${regionCache[key].regionName}" 데이터를 즉시 불러왔습니다.`);
         return;
       }
 
@@ -1050,50 +1049,49 @@
       }
 
       const overlay = document.getElementById('loadingOverlay');
-      document.getElementById('loadingText').textContent = `"${key}" 맞춤 관광지 조사 중...`;
+      document.getElementById('loadingText').textContent = `"${key}" 핵심 명소 빠르게 조회 중...`;
       overlay.classList.add('show');
       document.getElementById('searchRegionBtn').disabled = true;
 
-      const prompt = `당신은 대한민국 국내 여행 전문 큐레이터입니다.
-사용자가 검색한 국내 지역 "${key}"에 대해 단순 검색 나열이 아니라, 실제 후기 만족도가 높고 역사적 의미·풍경·체험 가치가 뛰어난 핵심 관광지 9곳을 엄선해 JSON으로만 출력하세요.
-- 6곳은 "${key}" 핵심 권역(area: "core", 대중교통 접근이 좋은 대표 명소 포함)
-- 3곳은 자가용 1박 이상 시 연계하면 좋은 인근 핵심 명소(area: "extended")
-- 모든 위도/경도(coords)는 실제 대한민국 해당 장소의 정확한 좌표여야 합니다.
-- category는 반드시 "history", "nature", "review" 중 하나만 사용하세요.
+      const prompt = `사용자가 검색한 국내 지역 "${key}"의 핵심 관광지 6곳을 엄선해 JSON으로만 출력하세요.
+- 4곳은 중심 권역(area: "core"), 2곳은 인근 연계 명소(area: "extended")
+- 모든 위도/경도(coords)는 실제 대한민국 해당 장소 좌표여야 합니다.
+- category는 "history", "nature", "review" 중 하나만 사용하세요.
+- 모든 설명(desc)과 팁(tips)은 반드시 1문장(25자 내외)으로 간결하게 작성하세요.
 
-반드시 아래 JSON 형식만 반환하세요:
+JSON 형식:
 {
-  "regionName": "시/도 포함 공식 지역명 (예: 경북 경주)",
-  "hub": { "name": "대표 기차역 또는 터미널명", "coords": [위도, 경도] },
+  "regionName": "시/도 포함 지역명",
+  "hub": { "name": "대표 역/터미널", "coords": [위도, 경도] },
   "spots": [
     {
       "id": "spot-1",
       "name": "장소명",
       "area": "core",
       "category": "history",
-      "badge": "핵심 태그(12자 이내)",
+      "badge": "핵심 태그(10자 이내)",
       "coords": [위도, 경도],
-      "address": "도로명 또는 지번 주소",
-      "rating": "리뷰/평점 특징",
-      "stay": "권장 체류시간",
-      "fee": "무료 또는 유료 안내",
+      "address": "간략 주소",
+      "rating": "평점/후기 요약",
+      "stay": "체류시간",
+      "fee": "무료/유료",
       "transitFriendly": true,
-      "walkFromStation": "출발 거점 기준 이동 시간",
+      "walkFromStation": "이동 시간",
       "kidScore": 4,
       "adultScore": 5,
-      "desc": "왜 가볼 만한지 2문장 이내 구체적 설명",
+      "desc": "핵심 매력 1문장",
       "tips": {
-        "car": "주차 및 자가용 팁 1문장",
-        "transit": "대중교통 이동 팁 1문장",
-        "kids": "아동 동반 가족 팁 1문장",
-        "adults": "성인 관람 팁 1문장"
+        "car": "주차 팁 1문장",
+        "transit": "대중교통 팁 1문장",
+        "kids": "아동 팁 1문장",
+        "adults": "성인 팁 1문장"
       },
-      "naverQuery": "네이버 지도 및 위키 검색용 정확한 장소명"
+      "naverQuery": "검색용 장소명"
     }
   ]
 }`;
 
-      const models = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.6-flash'];
+      const models = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.6-flash'];
       let lastErr = '';
 
       for (const model of models) {
@@ -1105,7 +1103,10 @@
             body: JSON.stringify({
               contents: [{ parts: [{ text: prompt }] }],
               generationConfig: {
-                responseMimeType: 'application/json'
+                responseMimeType: 'application/json',
+                thinkingConfig: {
+                  thinkingBudget: 0
+                }
               }
             })
           });
@@ -1153,7 +1154,7 @@
             document.getElementById('controlPanel').classList.remove('mobile-open');
           }
           renderAll();
-          showToast(`"${parsed.regionName}" 엄선 관광지 ${parsed.spots.length}곳 조사 완료!`);
+          showToast(`"${parsed.regionName}" 핵심 명소 ${parsed.spots.length}곳 조회 완료!`);
           return;
         } catch (err) {
           lastErr = err.message || String(err);
@@ -1162,7 +1163,7 @@
 
       overlay.classList.remove('show');
       document.getElementById('searchRegionBtn').disabled = false;
-      setErrorBox(`조회 실패: ${lastErr} (API 키가 정확한지 ⚙️ API 설정에서 확인해 주세요.)`);
+      setErrorBox(`조회 실패: ${lastErr}`);
       showToast('지역 조회에 실패했습니다. 오류 메시지를 확인해 주세요.', 3800);
     }
 
@@ -1177,13 +1178,13 @@
       let allowExtended = false;
 
       if (state.duration === 'day') {
-        targetCount = isCar ? 4 : 3;
+        targetCount = isCar ? 3 : 2;
         allowExtended = false;
       } else if (state.duration === '1n2d') {
-        targetCount = isCar ? 7 : 5;
+        targetCount = isCar ? 5 : 4;
         allowExtended = isCar;
       } else {
-        targetCount = isCar ? 9 : 6;
+        targetCount = isCar ? 6 : 4;
         allowExtended = isCar;
       }
 
@@ -1242,7 +1243,7 @@
         document.getElementById('mobileSummaryText').textContent =
           `지역 검색 대기 · ${dLabel} · ${tLabel}`;
         document.getElementById('resultBanner').innerHTML = state.geminiKey
-          ? `<strong>원하는 국내 지역을 입력해 주세요</strong><br /><span>예: 경주, 통영, 강경, 속초 등을 입력하고 [조회]를 누르면 맞춤 명소가 지도에 표시됩니다.</span>`
+          ? `<strong>원하는 국내 지역을 입력해 주세요</strong><br /><span>예: 경주, 통영, 강경, 속초 등을 입력하고 [조회]를 누르세요.</span>`
           : `<strong>⚙️ API 설정에서 Gemini 키를 입력해 주세요</strong><br /><span>키를 저장하면 전국 어느 지역이든 실시간으로 조회할 수 있습니다.</span>`;
       } else {
         document.getElementById('mobileSummaryText').textContent =
