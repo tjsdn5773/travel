@@ -1,0 +1,1657 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>국내 맞춤 여행 큐레이션 지도</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" />
+  <style>
+    :root {
+      --primary: #1B365D;
+      --accent: #D95D39;
+      --nature: #2E7D5B;
+      --bg-glass: rgba(255, 255, 255, 0.96);
+      --text-main: #1E293B;
+      --text-sub: #64748B;
+      --border: #E2E8F0;
+      --shadow: 0 10px 30px rgba(15, 23, 42, 0.16);
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--text-main);
+      background: #E2E8F0;
+      overflow: hidden;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+    }
+
+    #leafletMap, #naverMap {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    #naverMap { display: none; }
+
+    /* 좌측 상단 조건 패널 */
+    .control-wrapper {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      z-index: 1000;
+      width: 348px;
+      max-width: calc(100vw - 24px);
+    }
+
+    .mobile-summary-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      background: var(--bg-glass);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 8px 10px;
+      box-shadow: var(--shadow);
+    }
+
+    .mobile-summary-text {
+      flex: 1;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: pointer;
+    }
+
+    .bar-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+
+    .btn-mini {
+      border: none;
+      border-radius: 8px;
+      padding: 6px 9px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .btn-api-mini { background: #E0E7FF; color: var(--primary); }
+    .btn-api-mini.connected { background: #DCFCE7; color: #166534; }
+    .btn-cond-mini { background: var(--primary); color: #fff; }
+
+    .control-panel {
+      background: var(--bg-glass);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 15px;
+      max-height: calc(100vh - 96px);
+      max-height: calc(100dvh - 96px);
+      overflow-y: auto;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .panel-title { font-size: 15px; font-weight: 700; color: var(--primary); }
+    .header-btns { display: flex; align-items: center; gap: 6px; }
+
+    .api-open-btn {
+      background: #E0E7FF;
+      color: var(--primary);
+      border: none;
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .api-open-btn.connected { background: #DCFCE7; color: #166534; }
+
+    .panel-collapse-btn {
+      display: none;
+      background: #F1F5F9;
+      border: none;
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-sub);
+      cursor: pointer;
+    }
+
+    .field { margin-bottom: 11px; }
+    .field:last-child { margin-bottom: 0; }
+
+    .field-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-sub);
+      margin-bottom: 5px;
+    }
+
+    .region-row { display: flex; gap: 6px; }
+
+    .region-input {
+      flex: 1;
+      min-width: 0;
+      padding: 9px 11px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-main);
+      background: #fff;
+      font-family: inherit;
+    }
+
+    .region-input:focus { outline: none; border-color: var(--primary); }
+
+    .search-btn {
+      flex-shrink: 0;
+      padding: 9px 15px;
+      border: none;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .search-btn:disabled { opacity: 0.6; cursor: wait; }
+
+    .quick-regions {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      margin-top: 6px;
+    }
+
+    .quick-tag {
+      border: 1px solid var(--border);
+      background: #F8FAFC;
+      color: var(--text-sub);
+      border-radius: 99px;
+      padding: 3px 9px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .quick-tag:hover { border-color: var(--primary); color: var(--primary); }
+
+    .seg-group { display: grid; gap: 6px; }
+    .seg-3 { grid-template-columns: repeat(3, 1fr); }
+    .seg-2 { grid-template-columns: repeat(2, 1fr); }
+
+    .seg-btn {
+      border: 1.5px solid var(--border);
+      background: #fff;
+      color: var(--text-main);
+      border-radius: 10px;
+      padding: 8px 6px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .seg-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+    .stepper-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+    .stepper-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 8px;
+    }
+
+    .stepper-label { font-size: 12px; font-weight: 600; }
+    .stepper-ctrl { display: flex; align-items: center; gap: 6px; }
+
+    .step-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-weight: 700;
+      cursor: pointer;
+      color: var(--primary);
+    }
+
+    .step-val { min-width: 16px; text-align: center; font-size: 13px; font-weight: 700; }
+
+    .result-banner {
+      margin-top: 10px;
+      padding: 9px 11px;
+      border-radius: 11px;
+      background: #F0F5FF;
+      border: 1px solid #DBEAFE;
+      font-size: 12px;
+      line-height: 1.48;
+    }
+
+    .result-banner strong { color: var(--primary); font-size: 12.5px; }
+
+    .route-toggle {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--text-sub);
+      cursor: pointer;
+    }
+
+    /* API 설정 모달 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 2500;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal-box {
+      width: 100%;
+      max-width: 400px;
+      background: #fff;
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .modal-head h3 { font-size: 16px; color: var(--primary); }
+
+    .modal-close {
+      border: none;
+      background: #F1F5F9;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    .security-note {
+      background: #F0FDF4;
+      border: 1px solid #BBF7D0;
+      color: #166534;
+      font-size: 12px;
+      line-height: 1.5;
+      padding: 9px 11px;
+      border-radius: 10px;
+      margin-bottom: 14px;
+    }
+
+    .modal-field { margin-bottom: 12px; }
+    .modal-field label { display: block; font-size: 12.5px; font-weight: 700; margin-bottom: 5px; }
+    .modal-field small { display: block; font-size: 11px; color: var(--text-sub); margin-top: 4px; line-height: 1.4; }
+
+    .key-input-wrap { display: flex; gap: 6px; }
+
+    .key-input {
+      flex: 1;
+      min-width: 0;
+      padding: 9px 11px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 13px;
+      font-family: monospace;
+    }
+
+    .key-input:focus { outline: none; border-color: var(--primary); }
+
+    .eye-btn {
+      border: 1px solid var(--border);
+      background: #F8FAFC;
+      border-radius: 10px;
+      padding: 0 10px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+
+    .modal-actions { display: flex; gap: 8px; margin-top: 16px; }
+
+    .btn-save {
+      flex: 1;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 11px;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .btn-clear {
+      background: #FEE2E2;
+      color: #991B1B;
+      border: none;
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    /* 로딩 & 토스트 */
+    .loading-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 2200;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .loading-overlay.show { display: flex; }
+
+    .loading-card {
+      background: #fff;
+      padding: 20px 26px;
+      border-radius: 16px;
+      text-align: center;
+      box-shadow: var(--shadow);
+      max-width: 300px;
+    }
+
+    .spinner {
+      width: 34px;
+      height: 34px;
+      border: 4px solid #E2E8F0;
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      margin: 0 auto 10px;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .toast {
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 2600;
+      background: #1E293B;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 99px;
+      font-size: 12.5px;
+      font-weight: 600;
+      box-shadow: var(--shadow);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+      max-width: calc(100vw - 32px);
+      text-align: center;
+    }
+
+    .toast.show { opacity: 1; }
+
+    /* 상세 카드 */
+    .detail-card {
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      z-index: 1200;
+      width: 360px;
+      max-height: calc(100vh - 96px);
+      max-height: calc(100dvh - 96px);
+      background: #fff;
+      border-radius: 18px;
+      box-shadow: 0 18px 45px rgba(15, 23, 42, 0.24);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transform: translateX(420px);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.26s ease, opacity 0.2s ease;
+    }
+
+    .detail-card.open { transform: translateX(0); opacity: 1; pointer-events: auto; }
+
+    .detail-hero { position: relative; height: 180px; background: #1E293B; flex-shrink: 0; }
+    .detail-hero img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    .detail-hero-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to top, rgba(15,23,42,0.8) 0%, rgba(15,23,42,0.08) 60%);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 12px;
+    }
+
+    .hero-top { display: flex; justify-content: space-between; align-items: flex-start; }
+
+    .tag-pill {
+      padding: 4px 10px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #fff;
+      background: rgba(27, 54, 93, 0.9);
+    }
+
+    .tag-pill.nature { background: rgba(46, 125, 91, 0.92); }
+    .tag-pill.review { background: rgba(217, 93, 57, 0.92); }
+
+    .close-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(15, 23, 42, 0.65);
+      color: #fff;
+      font-size: 15px;
+      cursor: pointer;
+    }
+
+    .hero-bottom { color: #fff; }
+    .hero-order { font-size: 11px; opacity: 0.92; font-weight: 600; }
+    .hero-title { font-size: 18.5px; font-weight: 700; margin-top: 2px; }
+
+    .detail-body {
+      padding: 14px 16px 18px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .meta-row { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11.5px; }
+    .meta-chip { background: #F1F5F9; padding: 4px 8px; border-radius: 8px; font-weight: 600; }
+    .address-text { font-size: 12px; color: var(--text-sub); }
+    .why-box { font-size: 13.5px; line-height: 1.58; }
+
+    .context-tip {
+      background: #FFF7ED;
+      border: 1px solid #FED7AA;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 12.5px;
+      line-height: 1.55;
+      color: #9A3412;
+    }
+
+    .context-tip strong { display: block; margin-bottom: 3px; font-size: 12px; }
+
+    .map-links { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+    .ext-btn {
+      text-decoration: none;
+      text-align: center;
+      padding: 10px 8px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+
+    .btn-naver { background: #03C75A; color: #fff; }
+    .btn-kakao { background: #FEE500; color: #191919; }
+
+    /* 하단 빠른 탐색 바 */
+    .bottom-strip {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 990;
+      max-width: calc(100vw - 20px);
+      display: flex;
+      gap: 7px;
+      overflow-x: auto;
+      padding: 7px 9px;
+      background: var(--bg-glass);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      scrollbar-width: none;
+    }
+
+    .bottom-strip::-webkit-scrollbar { display: none; }
+
+    .spot-chip {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 99px;
+      border: 1.5px solid var(--border);
+      background: #fff;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .spot-chip.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+    .chip-num {
+      width: 19px;
+      height: 19px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .spot-chip.active .chip-num { background: #fff; color: var(--primary); }
+
+    /* 마커 */
+    .custom-pin {
+      width: 34px;
+      height: 34px;
+      border-radius: 50% 50% 50% 0;
+      transform: rotate(-45deg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2.5px solid #fff;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+    }
+
+    .custom-pin span { transform: rotate(45deg); color: #fff; font-weight: 700; font-size: 13px; }
+    .pin-history { background: var(--primary); }
+    .pin-nature { background: var(--nature); }
+    .pin-review { background: var(--accent); }
+    .pin-selected { transform: rotate(-45deg) scale(1.22); }
+
+    .pin-station {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: #334155;
+      color: #fff;
+      border: 2px solid #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+    }
+
+    @media (max-width: 768px) {
+      .control-wrapper { top: 10px; left: 10px; width: calc(100vw - 20px); }
+      .mobile-summary-bar { display: flex; }
+      .panel-collapse-btn { display: inline-block; }
+      .control-panel { margin-top: 8px; display: none; max-height: 74dvh; }
+      .control-panel.mobile-open { display: block; }
+
+      .detail-card {
+        top: auto;
+        right: 0;
+        left: 0;
+        bottom: 0;
+        width: 100vw;
+        max-height: 76dvh;
+        border-radius: 22px 22px 0 0;
+        transform: translateY(105%);
+      }
+
+      .detail-card.open { transform: translateY(0); }
+      .detail-hero { height: 155px; }
+      .bottom-strip { bottom: 10px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="leafletMap"></div>
+  <div id="naverMap"></div>
+
+  <!-- 좌측 상단 조건 패널 -->
+  <div class="control-wrapper">
+    <div class="mobile-summary-bar" id="mobileSummaryBar">
+      <div class="mobile-summary-text" id="mobileSummaryText">강경 · 1박2일 · 자가용 · 성인2 아동2</div>
+      <div class="bar-actions">
+        <button type="button" class="btn-mini btn-api-mini" id="mobileApiBtn">⚙️ API</button>
+        <button type="button" class="btn-mini btn-cond-mini" id="mobileToggleBtn">조건 설정</button>
+      </div>
+    </div>
+
+    <div class="control-panel" id="controlPanel">
+      <div class="panel-header">
+        <div class="panel-title">🧭 국내 여행 큐레이션</div>
+        <div class="header-btns">
+          <button type="button" class="api-open-btn" id="desktopApiBtn">⚙️ API 설정</button>
+          <button type="button" class="panel-collapse-btn" id="collapseBtn">닫기</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-label">
+          <span>여행 지역 (전국 어디든 검색)</span>
+          <span id="mapEngineBadge" style="color:var(--nature);">무료 지도</span>
+        </div>
+        <div class="region-row">
+          <input type="text" class="region-input" id="regionInput" value="강경" placeholder="예: 경주, 통영, 속초, 전주, 여수" />
+          <button type="button" class="search-btn" id="searchRegionBtn">조회</button>
+        </div>
+        <div class="quick-regions">
+          <button type="button" class="quick-tag" data-region="강경">강경(샘플)</button>
+          <button type="button" class="quick-tag" data-region="경주">경주</button>
+          <button type="button" class="quick-tag" data-region="통영">통영</button>
+          <button type="button" class="quick-tag" data-region="전주">전주</button>
+          <button type="button" class="quick-tag" data-region="속초">속초</button>
+          <button type="button" class="quick-tag" data-region="여수">여수</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-label"><span>여행 기간</span></div>
+        <div class="seg-group seg-3" id="durationGroup">
+          <button type="button" class="seg-btn" data-val="day">당일치기</button>
+          <button type="button" class="seg-btn active" data-val="1n2d">1박 2일</button>
+          <button type="button" class="seg-btn" data-val="2n3d">2박 3일</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-label"><span>이동 수단</span></div>
+        <div class="seg-group seg-2" id="transportGroup">
+          <button type="button" class="seg-btn active" data-val="car">🚗 자가용</button>
+          <button type="button" class="seg-btn" data-val="transit">🚆 대중교통</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-label">
+          <span>인원 및 구성</span>
+          <span id="groupBadge" style="color:var(--accent);">가족 여행</span>
+        </div>
+        <div class="stepper-grid">
+          <div class="stepper-box">
+            <span class="stepper-label">성인</span>
+            <div class="stepper-ctrl">
+              <button type="button" class="step-btn" data-target="adults" data-delta="-1">-</button>
+              <span class="step-val" id="adultsVal">2</span>
+              <button type="button" class="step-btn" data-target="adults" data-delta="1">+</button>
+            </div>
+          </div>
+          <div class="stepper-box">
+            <span class="stepper-label">아동</span>
+            <div class="stepper-ctrl">
+              <button type="button" class="step-btn" data-target="kids" data-delta="-1">-</button>
+              <span class="step-val" id="kidsVal">2</span>
+              <button type="button" class="step-btn" data-target="kids" data-delta="1">+</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="result-banner" id="resultBanner"></div>
+
+      <label class="route-toggle">
+        <input type="checkbox" id="routeLineToggle" checked />
+        지도에 추천 동선 연결선 표시
+      </label>
+    </div>
+  </div>
+
+  <!-- API 설정 모달 (BYOK) -->
+  <div class="modal-backdrop" id="apiModal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3>⚙️ API 키 설정 (내 기기 전용)</h3>
+        <button type="button" class="modal-close" id="closeApiModal">✕</button>
+      </div>
+      <div class="security-note">
+        🔒 입력하신 키는 HTML 파일이나 GitHub에 저장되지 않고 <b>현재 기기 브라우저에만 보관</b>됩니다. 주소를 공유해도 내 키는 절대 노출되지 않습니다.
+      </div>
+      <div class="modal-field">
+        <label for="geminiKeyInput">Gemini API 키 (전국 지역 실시간 검색 필수)</label>
+        <div class="key-input-wrap">
+          <input type="password" id="geminiKeyInput" class="key-input" placeholder="AIzaSy... 키 붙여넣기" autocomplete="off" />
+          <button type="button" class="eye-btn" data-toggle="geminiKeyInput">보기</button>
+        </div>
+        <small>Google AI Studio에서 발급받은 API 키를 입력하세요.</small>
+      </div>
+      <div class="modal-field">
+        <label for="naverKeyInput">네이버 지도 Client ID (선택 · 국내 지도 전환)</label>
+        <div class="key-input-wrap">
+          <input type="password" id="naverKeyInput" class="key-input" placeholder="네이버 클라우드 Client ID" autocomplete="off" />
+          <button type="button" class="eye-btn" data-toggle="naverKeyInput">보기</button>
+        </div>
+        <small>네이버 클라우드 Web 서비스 URL에 현재 도메인 등록 후 입력하면 네이버 지도로 전환됩니다.</small>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-clear" id="clearKeysBtn">초기화</button>
+        <button type="button" class="btn-save" id="saveKeysBtn">저장 및 적용</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 상세 정보 카드 -->
+  <div class="detail-card" id="detailCard">
+    <div class="detail-hero">
+      <img id="detailImg" src="" alt="관광지 대표 이미지" />
+      <div class="detail-hero-overlay">
+        <div class="hero-top">
+          <span class="tag-pill" id="detailTag">역사</span>
+          <button type="button" class="close-btn" id="closeDetailBtn">✕</button>
+        </div>
+        <div class="hero-bottom">
+          <div class="hero-order" id="detailOrder">추천 코스 #1</div>
+          <div class="hero-title" id="detailTitle">관광지명</div>
+        </div>
+      </div>
+    </div>
+    <div class="detail-body">
+      <div class="meta-row" id="detailMeta"></div>
+      <div class="address-text" id="detailAddress"></div>
+      <div class="why-box" id="detailDesc"></div>
+      <div class="context-tip" id="detailTip"></div>
+      <div class="map-links">
+        <a class="ext-btn btn-naver" id="naverLink" target="_blank" rel="noopener">네이버 지도 · 사진</a>
+        <a class="ext-btn btn-kakao" id="kakaoLink" target="_blank" rel="noopener">카카오맵 길찾기</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 하단 빠른 탐색 바 -->
+  <div class="bottom-strip" id="bottomStrip"></div>
+
+  <!-- 로딩 -->
+  <div class="loading-overlay" id="loadingOverlay">
+    <div class="loading-card">
+      <div class="spinner"></div>
+      <div id="loadingText" style="font-size:13.5px; font-weight:700; color:#1B365D;">여행지를 조사하고 있습니다...</div>
+      <div style="font-size:11.5px; color:#64748B; margin-top:4px;">리뷰·역사·풍경 기준으로 엄선 중</div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const memStore = {};
+    const safeStore = {
+      get(k) {
+        try { return window.localStorage.getItem(k) || memStore[k] || ''; }
+        catch (e) { return memStore[k] || ''; }
+      },
+      set(k, v) {
+        memStore[k] = v;
+        try { window.localStorage.setItem(k, v); } catch (e) {}
+      },
+      remove(k) {
+        delete memStore[k];
+        try { window.localStorage.removeItem(k); } catch (e) {}
+      }
+    };
+
+    function showToast(msg, duration = 2800) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.remove('show'), duration);
+    }
+
+    function makeSvgFallback(title, subtitle, category) {
+      const palette = category === 'nature'
+        ? ['#1F5E4B', '#2E7D5B', '🏞️']
+        : category === 'review'
+        ? ['#9A3412', '#D95D39', '⭐']
+        : ['#1B365D', '#335C95', '🏛️'];
+      const safeTitle = String(title || '').replace(/[<>&"]/g, '');
+      const safeSub = String(subtitle || '').replace(/[<>&"]/g, '');
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450">
+        <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="${palette[0]}"/><stop offset="100%" stop-color="${palette[1]}"/>
+        </linearGradient></defs>
+        <rect width="800" height="450" fill="url(#g)"/>
+        <circle cx="670" cy="90" r="120" fill="rgba(255,255,255,0.08)"/>
+        <text x="50%" y="44%" text-anchor="middle" font-size="64">${palette[2]}</text>
+        <text x="50%" y="63%" text-anchor="middle" fill="#fff" font-family="sans-serif" font-weight="700" font-size="28">${safeTitle}</text>
+        <text x="50%" y="73%" text-anchor="middle" fill="rgba(255,255,255,0.85)" font-family="sans-serif" font-size="17">${safeSub}</text>
+      </svg>`;
+      return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+    }
+
+    // 위키백과 공개 대표 이미지 자동 조회 (CORS 지원, 무료, 키 불필요)
+    const photoCache = {};
+    async function fetchSpotPhoto(spot) {
+      const q = (spot.naverQuery || spot.name || '').trim();
+      if (!q) return '';
+      if (photoCache[q] !== undefined) return photoCache[q];
+      try {
+        const url = `https://ko.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q)}&gsrlimit=1&prop=pageimages&pithumbsize=800&format=json&origin=*`;
+        const res = await fetch(url);
+        const data = await res.json();
+        const pages = data?.query?.pages;
+        if (pages) {
+          const page = Object.values(pages)[0];
+          const src = page?.thumbnail?.source || '';
+          photoCache[q] = src;
+          return src;
+        }
+      } catch (e) {}
+      photoCache[q] = '';
+      return '';
+    }
+
+    // 키 입력 전 즉시 체험용 기본 샘플 (강경)
+    const SAMPLE_DATA = {
+      '강경': {
+        regionName: '충남 논산 강경',
+        hub: { name: '강경역 (대중교통 출발점)', coords: [36.1542, 127.0156] },
+        spots: [
+          {
+            id: 'gg-1', name: '강경근대역사문화거리', area: 'core', category: 'history',
+            badge: '역사 · 레트로 거리', coords: [36.1618, 127.0165],
+            address: '충남 논산시 강경읍 중앙리 56-7 일대', rating: '4.7 (대표 명소)',
+            stay: '1~1.5시간', fee: '무료', transitFriendly: true, walkFromStation: '강경역 도보 14분',
+            kidScore: 5, adultScore: 5,
+            desc: '일제강점기 전국 3대 시장이었던 강경의 근대 건축물이 평지 골목에 모여 있는 대표 산책 코스입니다.',
+            tips: {
+              car: '근대역사문화거리 무료 공영주차장에 주차 후 도보 이동을 추천합니다.',
+              transit: '강경역에서 도보 14분 또는 택시 3분으로 바로 닿는 핵심 거점입니다.',
+              kids: '평지 위주라 유모차·아이와 걷기 편하고 쉬어갈 카페가 많습니다.',
+              adults: '강경구락부 등 근대 건축 디테일을 감상하며 여유롭게 산책해 보세요.'
+            },
+            naverQuery: '강경근대역사문화거리'
+          },
+          {
+            id: 'gg-2', name: '강경 옥녀봉 공원', area: 'core', category: 'nature',
+            badge: '풍경 · 일몰 명소', coords: [36.1646, 127.0120],
+            address: '충남 논산시 강경읍 북옥리', rating: '4.4 (리뷰 500+)',
+            stay: '40~50분', fee: '무료', transitFriendly: true, walkFromStation: '강경역 도보 20분',
+            kidScore: 5, adultScore: 5,
+            desc: '낮은 구릉 정상에서 금강과 강경 들판이 360도로 펼쳐지는 강경 최고의 일몰 전망 포인트입니다.',
+            tips: {
+              car: '바로 아래 소금문학관·공원 무료 주차장까지 차로 올라갈 수 있습니다.',
+              transit: '근대문화거리에서 걸어서 10분 거리라 자연스럽게 이어서 오르기 좋습니다.',
+              kids: '경사가 완만하고 잔디와 벤치가 있어 아이들과 잠깐 뛰놀기 좋습니다.',
+              adults: '일몰 무렵 방문해 금강 위로 떨어지는 붉은 노을을 감상해 보세요.'
+            },
+            naverQuery: '강경 옥녀봉'
+          },
+          {
+            id: 'gg-3', name: '강경역사관 (구 한일은행)', area: 'core', category: 'history',
+            badge: '국가등록문화유산', coords: [36.1622, 127.0150],
+            address: '충남 논산시 강경읍 계백로167번길 50', rating: '4.1 (리뷰 140+)',
+            stay: '30~40분', fee: '무료', transitFriendly: true, walkFromStation: '강경역 도보 13분',
+            kidScore: 3, adultScore: 5,
+            desc: '1911년 건립된 붉은 벽돌 은행 건물로, 내부에 보존된 구한말 대형 실물 금고가 인상적입니다.',
+            tips: {
+              car: '인근 근대거리 공영주차장에 세우고 도보 3분 이동하는 편이 편합니다.',
+              transit: '강경근대거리 바로 옆이라 대중교통 필수 연계 코스입니다.',
+              kids: '실제 철제 대형 금고 문을 직접 볼 수 있어 짧은 실내 관람으로 흥미롭습니다.',
+              adults: '강경 근대 금융사와 3·1 만세운동 자료를 차분히 둘러보기 좋습니다.'
+            },
+            naverQuery: '구 한일은행 강경지점'
+          },
+          {
+            id: 'gg-4', name: '강경젓갈전시관 & 젓갈시장', area: 'core', category: 'review',
+            badge: '지역 특색 · 체험', coords: [36.1576, 127.0098],
+            address: '충남 논산시 강경읍 금백로 45', rating: '4.0 (리뷰 590+)',
+            stay: '1시간', fee: '무료', transitFriendly: true, walkFromStation: '강경역 도보 12분',
+            kidScore: 4, adultScore: 4,
+            desc: '배 모양 외관의 젓갈전시관과 200년 전통 젓갈시장을 함께 둘러보는 강경의 상징 코스입니다.',
+            tips: {
+              car: '전시관 앞 무료 주차장이 넓어 젓갈 구입 후 짐을 싣기 편합니다.',
+              transit: '강경역에서 도보 12분 거리라 기차 타기 전 마지막 코스로 추천합니다.',
+              kids: '배 모양 건물과 실내 모형 구경 후 옆 금강변 공원 산책이 가능합니다.',
+              adults: '시장 상점마다 시식이 가능하니 취향에 맞는 젓갈을 비교해 보세요.'
+            },
+            naverQuery: '강경젓갈전시관'
+          },
+          {
+            id: 'gg-5', name: '강경산 소금문학관', area: 'core', category: 'nature',
+            badge: '리뷰 호평 · 금강뷰', coords: [36.1656, 127.0108],
+            address: '충남 논산시 강경읍 강경포구길 38', rating: '4.7 (고평점)',
+            stay: '40~50분', fee: '무료 (수 휴관)', transitFriendly: true, walkFromStation: '옥녀봉 바로 아래',
+            kidScore: 3, adultScore: 5,
+            desc: '통창과 옥상 테라스에서 내려다보는 금강 풍경으로 리뷰 만족도가 매우 높은 문학 공간입니다.',
+            tips: {
+              car: '옥녀봉과 전용 무료 주차장을 공유해 세트로 방문하기 좋습니다.',
+              transit: '옥녀봉에서 도보 3분 거리라 반드시 함께 묶어 둘러보세요.',
+              kids: '조용한 전시 공간이므로 옥상 금강 전망 테라스 위주로 가볍게 보세요.',
+              adults: '창가 좌석에서 금강을 보며 쉬어가기 좋습니다. (매주 수요일 휴관)'
+            },
+            naverQuery: '강경산 소금문학관'
+          },
+          {
+            id: 'gg-6', name: '천주교 강경 성지 성당', area: 'core', category: 'history',
+            badge: '건축미 · 리뷰 4.7', coords: [36.1606, 127.0167],
+            address: '충남 논산시 강경읍 옥녀봉로27번길 13-3', rating: '4.7 (리뷰 110+)',
+            stay: '30분', fee: '무료', transitFriendly: true, walkFromStation: '강경역 도보 12분',
+            kidScore: 2, adultScore: 5,
+            desc: '기둥 없이 대형 아치형 목조 프레임으로 세운 1961년 국가등록문화유산 성당입니다.',
+            tips: {
+              car: '성당 앞 소규모 주차 가능하며 근대거리에서 도보 5분 거리입니다.',
+              transit: '강경역에서 근대거리로 올라가는 길목에 위치합니다.',
+              kids: '경건한 공간이므로 미사 시간을 피해 외부 정원 위주로 둘러보세요.',
+              adults: '내부 아치형 천장 구조와 스테인드글라스 채광을 꼭 감상해 보세요.'
+            },
+            naverQuery: '강경성당'
+          },
+          {
+            id: 'gg-7', name: '탑정호 출렁다리', area: 'extended', category: 'nature',
+            badge: '논산 대표 · 리뷰 1,100+', coords: [36.1835, 127.1755],
+            address: '충남 논산시 부적면 신풍리 769', rating: '4.3 (리뷰 1,100+)',
+            stay: '1~1.5시간', fee: '무료', transitFriendly: false, walkFromStation: '강경에서 차 20분',
+            kidScore: 5, adultScore: 5,
+            desc: '길이 600m의 대형 호수 출렁다리로 수변 데크와 야간 음악분수까지 볼거리가 풍부합니다.',
+            tips: {
+              car: '북문 1주차장 또는 남문 무료 주차장이 입구와 가장 가깝습니다.',
+              transit: '버스 배차 간격이 길어 자가용 여행에 적합합니다.',
+              kids: '흔들림이 적고 유모차 통행도 편해 아이 동반 만족도가 매우 높습니다.',
+              adults: '해 질 무렵 산책 후 호수 야경과 주변 카페를 함께 즐겨보세요.'
+            },
+            naverQuery: '탑정호 출렁다리'
+          },
+          {
+            id: 'gg-8', name: '논산 선샤인랜드', area: 'extended', category: 'review',
+            badge: '가족·체험 리뷰 1,100+', coords: [36.1145, 127.1225],
+            address: '충남 논산시 연무읍 봉황로 102', rating: '4.5 (리뷰 1,100+)',
+            stay: '1.5~2시간', fee: '유료 (수 휴무)', transitFriendly: false, walkFromStation: '강경에서 차 18분',
+            kidScore: 5, adultScore: 4,
+            desc: '드라마 미스터 션샤인 촬영지와 1950년대 거리 세트장이 모여 있어 강경 근대거리와 테마가 이어집니다.',
+            tips: {
+              car: '대형 무료 주차장이 완비되어 있어 1박 2일 자가용 연계에 최적입니다.',
+              transit: '대중교통 접근성이 낮아 자가용 또는 택시 이동을 권장합니다.',
+              kids: '넓은 야외 세트장과 체험 요소가 많아 아이들과 함께하기 좋습니다.',
+              adults: '1900년대 한성 거리 포토스팟과 의상 체험을 여유롭게 즐겨보세요.'
+            },
+            naverQuery: '논산 선샤인랜드'
+          },
+          {
+            id: 'gg-9', name: '논산 돈암서원', area: 'extended', category: 'history',
+            badge: '유네스코 세계유산', coords: [36.2094, 127.1805],
+            address: '충남 논산시 연산면 임3길 26-14', rating: '4.3 (리뷰 480+)',
+            stay: '40~50분', fee: '무료', transitFriendly: false, walkFromStation: '강경에서 차 25분',
+            kidScore: 3, adultScore: 5,
+            desc: '유네스코 세계문화유산에 등재된 조선 예학의 본산으로 꽃담과 한옥 배치가 정갈합니다.',
+            tips: {
+              car: '탑정호 출렁다리에서 차로 10분 거리라 함께 묶어 돌기 좋습니다.',
+              transit: '강경에서 거리가 있어 자가용 2박 3일 일정에 추천합니다.',
+              kids: '평탄한 서원 마당과 꽃담을 따라 천천히 산책하기 좋습니다.',
+              adults: '보물 응도당 건축미와 사계 김장생의 역사적 의미를 살펴보세요.'
+            },
+            naverQuery: '돈암서원'
+          }
+        ]
+      }
+    };
+
+    const regionCache = { ...SAMPLE_DATA };
+    const state = {
+      regionKey: '강경',
+      duration: '1n2d',
+      transport: 'car',
+      adults: 2,
+      kids: 2,
+      showRoute: true,
+      selectedId: null,
+      geminiKey: safeStore.get('travel_gemini_key'),
+      naverClientId: safeStore.get('travel_naver_cid'),
+      mapMode: 'leaflet'
+    };
+
+    // Leaflet 기본 지도 (무료 OSM + Esri 위성)
+    const leafletMap = L.map('leafletMap', {
+      zoomControl: false,
+      center: [36.1615, 127.0145],
+      zoom: 14
+    });
+
+    const osmLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap',
+      maxZoom: 19
+    }).addTo(leafletMap);
+
+    const satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      attribution: '&copy; Esri',
+      maxZoom: 19
+    });
+
+    L.control.layers({ '일반 지도': osmLayer, '위성 지도': satLayer }, null, { position: 'bottomleft' }).addTo(leafletMap);
+    L.control.zoom({ position: 'bottomright' }).addTo(leafletMap);
+
+    const leafletLayer = L.layerGroup().addTo(leafletMap);
+    let leafletLine = null;
+
+    let naverMap = null;
+    let naverMarkers = [];
+    let naverLine = null;
+    let naverLoadedCid = '';
+    let currentFiltered = [];
+
+    window.navermap_authFailure = function () {
+      switchToLeaflet('네이버 지도 도메인 인증 전이라 무료 지도로 표시합니다.');
+    };
+
+    function switchToLeaflet(toastMsg) {
+      state.mapMode = 'leaflet';
+      document.getElementById('naverMap').style.display = 'none';
+      document.getElementById('leafletMap').style.display = 'block';
+      document.getElementById('mapEngineBadge').textContent = '무료 지도(OSM)';
+      setTimeout(() => { leafletMap.invalidateSize(); renderAll(); }, 80);
+      if (toastMsg) showToast(toastMsg, 3600);
+    }
+
+    function tryInitNaverMap(cid) {
+      if (!cid) { switchToLeaflet(); return; }
+      if (window.naver && window.naver.maps && naverLoadedCid === cid) {
+        activateNaverMap();
+        return;
+      }
+      const old = document.getElementById('naverMapScript');
+      if (old) old.remove();
+
+      const script = document.createElement('script');
+      script.id = 'naverMapScript';
+      script.src = `https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=${encodeURIComponent(cid)}`;
+      script.onload = () => {
+        naverLoadedCid = cid;
+        if (window.naver && window.naver.maps) activateNaverMap();
+        else switchToLeaflet('네이버 지도 로드 실패로 무료 지도로 표시합니다.');
+      };
+      script.onerror = () => switchToLeaflet('네이버 지도를 불러올 수 없어 무료 지도로 표시합니다.');
+      document.head.appendChild(script);
+    }
+
+    function activateNaverMap() {
+      try {
+        document.getElementById('leafletMap').style.display = 'none';
+        document.getElementById('naverMap').style.display = 'block';
+        if (!naverMap) {
+          naverMap = new naver.maps.Map('naverMap', {
+            center: new naver.maps.LatLng(36.1615, 127.0145),
+            zoom: 14,
+            zoomControl: true,
+            zoomControlOptions: { position: naver.maps.Position.BOTTOM_RIGHT }
+          });
+          naver.maps.Event.addListener(naverMap, 'click', () => {
+            if (state.selectedId) closeSpotDetail();
+          });
+        }
+        state.mapMode = 'naver';
+        document.getElementById('mapEngineBadge').textContent = '네이버 지도';
+        renderAll();
+      } catch (e) {
+        switchToLeaflet('네이버 지도 초기화 오류로 무료 지도로 전환했습니다.');
+      }
+    }
+
+    // 전국 어느 지역이든 Gemini로 실시간 큐레이션 조회
+    async function fetchRegionWithGemini(regionQuery) {
+      const key = (regionQuery || '').trim();
+      if (!key) return;
+
+      if (regionCache[key]) {
+        state.regionKey = key;
+        state.selectedId = null;
+        renderAll();
+        showToast(`"${regionCache[key].regionName}" 데이터를 불러왔습니다.`);
+        return;
+      }
+
+      if (!state.geminiKey) {
+        showToast('전국 검색을 위해 먼저 ⚙️ API 설정에 Gemini API 키를 입력해 주세요.');
+        openApiModal();
+        return;
+      }
+
+      const overlay = document.getElementById('loadingOverlay');
+      document.getElementById('loadingText').textContent = `"${key}" 맞춤 관광지 조사 중...`;
+      overlay.classList.add('show');
+      document.getElementById('searchRegionBtn').disabled = true;
+
+      const prompt = `당신은 대한민국 국내 여행 전문 큐레이터입니다.
+사용자가 검색한 국내 지역 "${key}"에 대해 단순 검색 나열이 아니라, 실제 후기 만족도가 높고 역사적 의미·풍경·체험 가치가 뛰어난 핵심 관광지 9곳을 엄선해 JSON으로만 출력하세요.
+- 6곳은 "${key}" 핵심 권역(area: "core", 대중교통 접근이 좋은 대표 명소 포함)
+- 3곳은 자가용 1박 이상 시 연계하면 좋은 인근 핵심 명소(area: "extended")
+- 모든 위도/경도(coords)는 실제 대한민국 해당 장소의 정확한 좌표여야 합니다.
+- category는 반드시 "history", "nature", "review" 중 하나만 사용하세요.
+
+반드시 아래 JSON 형식만 반환하세요:
+{
+  "regionName": "시/도 포함 공식 지역명 (예: 경북 경주)",
+  "hub": { "name": "대표 기차역 또는 터미널명", "coords": [위도, 경도] },
+  "spots": [
+    {
+      "id": "spot-1",
+      "name": "장소명",
+      "area": "core",
+      "category": "history",
+      "badge": "핵심 태그(12자 이내)",
+      "coords": [위도, 경도],
+      "address": "도로명 또는 지번 주소",
+      "rating": "리뷰/평점 특징",
+      "stay": "권장 체류시간",
+      "fee": "무료 또는 유료 안내",
+      "transitFriendly": true,
+      "walkFromStation": "출발 거점 기준 이동 시간",
+      "kidScore": 4,
+      "adultScore": 5,
+      "desc": "왜 가볼 만한지 2문장 이내 구체적 설명",
+      "tips": {
+        "car": "주차 및 자가용 팁 1문장",
+        "transit": "대중교통 이동 팁 1문장",
+        "kids": "아동 동반 가족 팁 1문장",
+        "adults": "성인 관람 팁 1문장"
+      },
+      "naverQuery": "네이버 지도 및 위키 검색용 정확한 장소명"
+    }
+  ]
+}`;
+
+      const models = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+      let lastErr = '';
+
+      for (const model of models) {
+        try {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(state.geminiKey)}`;
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: {
+                temperature: 0.3,
+                responseMimeType: 'application/json'
+              }
+            })
+          });
+
+          const json = await res.json();
+          if (!res.ok) {
+            lastErr = json?.error?.message || `HTTP ${res.status}`;
+            if (res.status === 404) continue;
+            throw new Error(lastErr);
+          }
+
+          let rawText = json.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          rawText = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+          const parsed = JSON.parse(rawText);
+
+          if (!parsed.spots || !Array.isArray(parsed.spots)) {
+            throw new Error('관광지 데이터 형식이 올바르지 않습니다.');
+          }
+
+          parsed.spots = parsed.spots
+            .filter(s => Array.isArray(s.coords) && s.coords.length === 2 && Number.isFinite(Number(s.coords[0])) && Number.isFinite(Number(s.coords[1])))
+            .map((s, i) => ({
+              ...s,
+              id: s.id || `spot-${i + 1}`,
+              coords: [Number(s.coords[0]), Number(s.coords[1])]
+            }));
+
+          if (parsed.spots.length === 0) throw new Error('유효한 좌표의 관광지를 찾지 못했습니다.');
+
+          if (parsed.hub && Array.isArray(parsed.hub.coords) && parsed.hub.coords.length === 2) {
+            parsed.hub.coords = [Number(parsed.hub.coords[0]), Number(parsed.hub.coords[1])];
+          }
+
+          regionCache[key] = parsed;
+          state.regionKey = key;
+          state.selectedId = null;
+          overlay.classList.remove('show');
+          document.getElementById('searchRegionBtn').disabled = false;
+          if (window.innerWidth <= 768) {
+            document.getElementById('controlPanel').classList.remove('mobile-open');
+          }
+          renderAll();
+          showToast(`"${parsed.regionName}" 엄선 관광지 ${parsed.spots.length}곳 조사 완료!`);
+          return;
+        } catch (err) {
+          lastErr = err.message || String(err);
+        }
+      }
+
+      overlay.classList.remove('show');
+      document.getElementById('searchRegionBtn').disabled = false;
+      showToast(`조회 실패: ${lastErr}`, 4200);
+    }
+
+    function getCuratedSpots() {
+      const data = regionCache[state.regionKey] || regionCache['강경'];
+      const hasKids = state.kids > 0;
+      const isCar = state.transport === 'car';
+
+      let targetCount = 4;
+      let allowExtended = false;
+
+      if (state.duration === 'day') {
+        targetCount = isCar ? 4 : 3;
+        allowExtended = false;
+      } else if (state.duration === '1n2d') {
+        targetCount = isCar ? 7 : 5;
+        allowExtended = isCar;
+      } else {
+        targetCount = isCar ? 9 : 6;
+        allowExtended = isCar;
+      }
+
+      let candidates = data.spots.filter(s => {
+        if (!allowExtended && s.area === 'extended') return false;
+        if (!isCar && s.transitFriendly === false) return false;
+        return true;
+      });
+
+      if (candidates.length === 0) candidates = [...data.spots];
+
+      candidates = candidates.map(s => {
+        const k = Number(s.kidScore) || 3;
+        const a = Number(s.adultScore) || 4;
+        let score = hasKids ? (k * 2.2 + a * 0.8) : (a * 2.2 + k * 0.5);
+        if (s.area === 'core') score += 1.0;
+        return { ...s, _score: score };
+      });
+
+      candidates.sort((x, y) => y._score - x._score);
+      const picked = candidates.slice(0, targetCount);
+
+      picked.sort((x, y) => {
+        if (x.area !== y.area) return x.area === 'core' ? -1 : 1;
+        return x.coords[1] - y.coords[1];
+      });
+
+      return picked;
+    }
+
+    function updateApiBadges() {
+      const connected = Boolean(state.geminiKey);
+      const dBtn = document.getElementById('desktopApiBtn');
+      const mBtn = document.getElementById('mobileApiBtn');
+      dBtn.textContent = connected ? '⚙️ API 연결됨' : '⚙️ API 설정';
+      mBtn.textContent = connected ? '⚙️ 연결됨' : '⚙️ API';
+      dBtn.classList.toggle('connected', connected);
+      mBtn.classList.toggle('connected', connected);
+    }
+
+    function renderAll() {
+      const regionData = regionCache[state.regionKey] || regionCache['강경'];
+      currentFiltered = getCuratedSpots();
+      updateApiBadges();
+
+      document.getElementById('adultsVal').textContent = state.adults;
+      document.getElementById('kidsVal').textContent = state.kids;
+      document.getElementById('groupBadge').textContent =
+        state.kids > 0 ? `가족 (성인 ${state.adults} · 아동 ${state.kids})`
+        : (state.adults === 1 ? '성인 1인 여행' : `성인 ${state.adults}인 여행`);
+
+      const dLabel = state.duration === 'day' ? '당일' : state.duration === '1n2d' ? '1박2일' : '2박3일';
+      const tLabel = state.transport === 'car' ? '자가용' : '대중교통';
+      document.getElementById('mobileSummaryText').textContent =
+        `${state.regionKey} · ${dLabel} · ${tLabel} · 성인${state.adults}${state.kids ? ' 아동' + state.kids : ''}`;
+
+      const areaNote = (state.transport === 'car' && state.duration !== 'day')
+        ? `${regionData.regionName} 핵심 + 근교 연계`
+        : `${regionData.regionName} 핵심 집중 동선`;
+
+      document.getElementById('resultBanner').innerHTML = `
+        <strong>엄선 관광지 ${currentFiltered.length}곳 표시 중</strong><br />
+        <span>${areaNote} · ${state.kids > 0 ? '아동 동반 적합도 우선' : '역사·풍경 깊이 우선'}</span>
+      `;
+
+      if (state.mapMode === 'naver' && naverMap) renderNaverMarkers(regionData);
+      else renderLeafletMarkers(regionData);
+
+      const strip = document.getElementById('bottomStrip');
+      strip.innerHTML = '';
+      currentFiltered.forEach((spot, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'spot-chip' + (state.selectedId === spot.id ? ' active' : '');
+        btn.innerHTML = `<span class="chip-num">${idx + 1}</span><span>${spot.name}</span>`;
+        btn.onclick = () => {
+          openSpotDetail(spot, idx + 1);
+          panToCoords(spot.coords, 14);
+        };
+        strip.appendChild(btn);
+      });
+
+      if (state.selectedId) {
+        const idx = currentFiltered.findIndex(s => s.id === state.selectedId);
+        if (idx === -1) closeSpotDetail();
+        else openSpotDetail(currentFiltered[idx], idx + 1, false);
+      }
+    }
+
+    function renderLeafletMarkers(regionData) {
+      leafletLayer.clearLayers();
+      if (leafletLine) { leafletMap.removeLayer(leafletLine); leafletLine = null; }
+      const latlngs = [];
+
+      if (state.transport === 'transit' && regionData.hub && regionData.hub.coords) {
+        const hubIcon = L.divIcon({
+          className: '',
+          html: `<div class="pin-station">🚆</div>`,
+          iconSize: [30, 30], iconAnchor: [15, 15]
+        });
+        L.marker(regionData.hub.coords, { icon: hubIcon })
+          .bindTooltip(regionData.hub.name, { direction: 'top' })
+          .addTo(leafletLayer);
+        latlngs.push(regionData.hub.coords);
+      }
+
+      currentFiltered.forEach((spot, idx) => {
+        const order = idx + 1;
+        const pinCls = spot.category === 'nature' ? 'pin-nature'
+                     : spot.category === 'review' ? 'pin-review' : 'pin-history';
+        const selCls = state.selectedId === spot.id ? 'pin-selected' : '';
+        const icon = L.divIcon({
+          className: '',
+          html: `<div class="custom-pin ${pinCls} ${selCls}"><span>${order}</span></div>`,
+          iconSize: [34, 34], iconAnchor: [17, 34]
+        });
+        const m = L.marker(spot.coords, { icon }).addTo(leafletLayer);
+        m.bindTooltip(`${order}. ${spot.name}`, { direction: 'top', offset: [0, -32] });
+        m.on('click', () => openSpotDetail(spot, order));
+        latlngs.push(spot.coords);
+      });
+
+      if (state.showRoute && currentFiltered.length > 1) {
+        leafletLine = L.polyline(currentFiltered.map(s => s.coords), {
+          color: '#1B365D', weight: 3, opacity: 0.65, dashArray: '6, 8'
+        }).addTo(leafletMap);
+      }
+
+      if (latlngs.length > 0 && !state.selectedId) {
+        leafletMap.fitBounds(L.latLngBounds(latlngs), {
+          paddingTopLeft: window.innerWidth > 768 ? [365, 50] : [26, 80],
+          paddingBottomRight: [26, 90],
+          maxZoom: 15
+        });
+      }
+    }
+
+    function renderNaverMarkers(regionData) {
+      naverMarkers.forEach(m => m.setMap(null));
+      naverMarkers = [];
+      if (naverLine) { naverLine.setMap(null); naverLine = null; }
+
+      const bounds = new naver.maps.LatLngBounds();
+
+      if (state.transport === 'transit' && regionData.hub && regionData.hub.coords) {
+        const pos = new naver.maps.LatLng(regionData.hub.coords[0], regionData.hub.coords[1]);
+        const m = new naver.maps.Marker({
+          position: pos, map: naverMap,
+          icon: { content: `<div class="pin-station">🚆</div>`, anchor: new naver.maps.Point(15, 15) }
+        });
+        naverMarkers.push(m);
+        bounds.extend(pos);
+      }
+
+      const path = [];
+      currentFiltered.forEach((spot, idx) => {
+        const order = idx + 1;
+        const pos = new naver.maps.LatLng(spot.coords[0], spot.coords[1]);
+        const pinCls = spot.category === 'nature' ? 'pin-nature'
+                     : spot.category === 'review' ? 'pin-review' : 'pin-history';
+        const selCls = state.selectedId === spot.id ? 'pin-selected' : '';
+        const m = new naver.maps.Marker({
+          position: pos, map: naverMap,
+          icon: {
+            content: `<div class="custom-pin ${pinCls} ${selCls}"><span>${order}</span></div>`,
+            anchor: new naver.maps.Point(17, 34)
+          }
+        });
+        naver.maps.Event.addListener(m, 'click', () => openSpotDetail(spot, order));
+        naverMarkers.push(m);
+        path.push(pos);
+        bounds.extend(pos);
+      });
+
+      if (state.showRoute && path.length > 1) {
+        naverLine = new naver.maps.Polyline({
+          map: naverMap, path,
+          strokeColor: '#1B365D', strokeOpacity: 0.7, strokeWeight: 3, strokeStyle: 'shortdash'
+        });
+      }
+
+      if (path.length > 0 && !state.selectedId) {
+        naverMap.fitBounds(bounds, { top: 80, right: 30, bottom: 90, left: window.innerWidth > 768 ? 375 : 30 });
+      }
+    }
+
+    function panToCoords(coords, zoom) {
+      if (state.mapMode === 'naver' && naverMap) {
+        naverMap.morph(new naver.maps.LatLng(coords[0], coords[1]), zoom);
+      } else {
+        leafletMap.flyTo(coords, Math.max(leafletMap.getZoom(), zoom), { duration: 0.45 });
+      }
+    }
+
+    function openSpotDetail(spot, order, recenter = true) {
+      state.selectedId = spot.id;
+      document.querySelectorAll('.spot-chip').forEach((el, idx) => {
+        el.classList.toggle('active', currentFiltered[idx] && currentFiltered[idx].id === spot.id);
+      });
+
+      if (window.innerWidth <= 768) {
+        document.getElementById('controlPanel').classList.remove('mobile-open');
+      }
+
+      const fallback = makeSvgFallback(spot.name, spot.badge, spot.category);
+      const imgEl = document.getElementById('detailImg');
+      imgEl.onerror = () => { imgEl.onerror = null; imgEl.src = fallback; };
+      imgEl.src = spot.photoUrl || photoCache[spot.naverQuery || spot.name] || fallback;
+
+      // 실사 사진 비동기 로드
+      if (!spot.photoUrl) {
+        fetchSpotPhoto(spot).then(url => {
+          if (url && state.selectedId === spot.id) {
+            imgEl.src = url;
+          }
+        });
+      }
+
+      const tagEl = document.getElementById('detailTag');
+      tagEl.textContent = spot.badge || '엄선 명소';
+      tagEl.className = 'tag-pill ' + (spot.category === 'nature' ? 'nature' : spot.category === 'review' ? 'review' : '');
+
+      document.getElementById('detailOrder').textContent = `추천 코스 #${order} · ${spot.area === 'core' ? '핵심 권역' : '근교 연계'}`;
+      document.getElementById('detailTitle').textContent = spot.name;
+      document.getElementById('detailAddress').textContent = `📍 ${spot.address || ''}`;
+      document.getElementById('detailDesc').textContent = spot.desc || '';
+
+      document.getElementById('detailMeta').innerHTML = `
+        <span class="meta-chip">⭐ ${spot.rating || '리뷰 호평'}</span>
+        <span class="meta-chip">⏱ ${spot.stay || '1시간'}</span>
+        <span class="meta-chip">🎟 ${spot.fee || '현장 확인'}</span>
+        <span class="meta-chip">🚶 ${spot.walkFromStation || '근거리'}</span>
+      `;
+
+      const tips = spot.tips || {};
+      const tTip = state.transport === 'car' ? (tips.car || '인근 주차장 이용') : (tips.transit || '대중교통 이용');
+      const gTip = state.kids > 0 ? (tips.kids || '가족 단위 방문 적합') : (tips.adults || '여유롭게 둘러보기 좋음');
+      document.getElementById('detailTip').innerHTML = `
+        <strong>내 조건 맞춤 가이드</strong>
+        • ${state.transport === 'car' ? '🚗 자가용' : '🚆 대중교통'}: ${tTip}<br />
+        • ${state.kids > 0 ? '👨‍👩‍👧‍👦 아동 동반' : '🧭 성인 관람'}: ${gTip}
+      `;
+
+      const q = encodeURIComponent(spot.naverQuery || spot.name);
+      document.getElementById('naverLink').href = `https://map.naver.com/p/search/${q}`;
+      document.getElementById('kakaoLink').href = `https://map.kakao.com/link/search/${q}`;
+      document.getElementById('detailCard').classList.add('open');
+
+      if (recenter) panToCoords(spot.coords, 14);
+    }
+
+    function closeSpotDetail() {
+      state.selectedId = null;
+      document.getElementById('detailCard').classList.remove('open');
+      document.querySelectorAll('.spot-chip').forEach(el => el.classList.remove('active'));
+    }
+
+    function openApiModal() {
+      document.getElementById('geminiKeyInput').value = state.geminiKey;
+      document.getElementById('naverKeyInput').value = state.naverClientId;
+      document.getElementById('apiModal').classList.add('open');
+    }
+
+    function closeApiModal() {
+      document.getElementById('apiModal').classList.remove('open');
+    }
+
+    const panelEl = document.getElementById('controlPanel');
+    const togglePanel = () => panelEl.classList.toggle('mobile-open');
+
+    document.getElementById('mobileSummaryText').addEventListener('click', togglePanel);
+    document.getElementById('mobileToggleBtn').addEventListener('click', (e) => { e.stopPropagation(); togglePanel(); });
+    document.getElementById('collapseBtn').addEventListener('click', () => panelEl.classList.remove('mobile-open'));
+
+    document.getElementById('mobileApiBtn').addEventListener('click', (e) => { e.stopPropagation(); openApiModal(); });
+    document.getElementById('desktopApiBtn').addEventListener('click', openApiModal);
+    document.getElementById('closeApiModal').addEventListener('click', closeApiModal);
+
+    document.querySelectorAll('.eye-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const input = document.getElementById(btn.dataset.toggle);
+        const isPwd = input.type === 'password';
+        input.type = isPwd ? 'text' : 'password';
+        btn.textContent = isPwd ? '숨김' : '보기';
+      });
+    });
+
+    document.getElementById('saveKeysBtn').addEventListener('click', () => {
+      state.geminiKey = document.getElementById('geminiKeyInput').value.trim();
+      state.naverClientId = document.getElementById('naverKeyInput').value.trim();
+      safeStore.set('travel_gemini_key', state.geminiKey);
+      safeStore.set('travel_naver_cid', state.naverClientId);
+      closeApiModal();
+      updateApiBadges();
+      if (state.naverClientId) tryInitNaverMap(state.naverClientId);
+      else switchToLeaflet();
+      showToast('API 키가 내 기기에 안전하게 저장되었습니다.');
+    });
+
+    document.getElementById('clearKeysBtn').addEventListener('click', () => {
+      state.geminiKey = '';
+      state.naverClientId = '';
+      safeStore.remove('travel_gemini_key');
+      safeStore.remove('travel_naver_cid');
+      document.getElementById('geminiKeyInput').value = '';
+      document.getElementById('naverKeyInput').value = '';
+      updateApiBadges();
+      switchToLeaflet();
+      showToast('저장된 API 키를 초기화했습니다.');
+    });
+
+    document.getElementById('searchRegionBtn').addEventListener('click', () => {
+      fetchRegionWithGemini(document.getElementById('regionInput').value);
+    });
+
+    document.getElementById('regionInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') fetchRegionWithGemini(e.target.value);
+    });
+
+    document.querySelectorAll('.quick-tag').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const r = btn.dataset.region;
+        document.getElementById('regionInput').value = r;
+        fetchRegionWithGemini(r);
+      });
+    });
+
+    document.querySelectorAll('#durationGroup .seg-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#durationGroup .seg-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.duration = btn.dataset.val;
+        state.selectedId = null;
+        renderAll();
+      });
+    });
+
+    document.querySelectorAll('#transportGroup .seg-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#transportGroup .seg-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.transport = btn.dataset.val;
+        state.selectedId = null;
+        renderAll();
+      });
+    });
+
+    document.querySelectorAll('.step-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const t = btn.dataset.target;
+        const d = parseInt(btn.dataset.delta, 10);
+        if (t === 'adults') state.adults = Math.max(1, Math.min(10, state.adults + d));
+        else state.kids = Math.max(0, Math.min(8, state.kids + d));
+        renderAll();
+      });
+    });
+
+    document.getElementById('routeLineToggle').addEventListener('change', (e) => {
+      state.showRoute = e.target.checked;
+      renderAll();
+    });
+
+    document.getElementById('closeDetailBtn').addEventListener('click', closeSpotDetail);
+    leafletMap.on('click', () => { if (state.selectedId) closeSpotDetail(); });
+
+    updateApiBadges();
+    if (state.naverClientId) tryInitNaverMap(state.naverClientId);
+    renderAll();
+  </script>
+</body>
+</html>
